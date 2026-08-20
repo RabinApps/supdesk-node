@@ -3,6 +3,10 @@
  *
  * Note that `limit_reached` and `rate_limited` share HTTP 429, which is why
  * dispatch happens on the code and only falls back to the status.
+ *
+ * `forbidden` is retained for backwards compatibility but is no longer returned:
+ * write access is available on every plan, and the plan gate was the only thing
+ * that raised it. It is removed in 0.3.0.
  */
 export type SupDeskErrorCode =
   | 'invalid_request'
@@ -131,7 +135,16 @@ export class UnauthorizedError extends SupDeskAPIError {
   }
 }
 
-/** 403 — valid key, but the plan does not allow this action. Writes need Pro. */
+/**
+ * 403 — valid key, but the plan did not allow the action.
+ *
+ * @deprecated SupDesk no longer returns the `forbidden` code: writes are available
+ * on every plan, and the plan gate was the only thing that raised it. The library
+ * never constructs this class any more, so an `instanceof ForbiddenError` check can
+ * never match — a 403 from a proxy or WAF now arrives as the base
+ * {@link SupDeskAPIError} with its status and body intact. Kept exported so existing
+ * imports keep resolving; removed in 0.3.0. Catch {@link SupDeskAPIError} instead.
+ */
 export class ForbiddenError extends SupDeskAPIError {
   constructor(options: SupDeskAPIErrorOptions) {
     super(options);
@@ -192,8 +205,6 @@ export function createAPIError(options: SupDeskAPIErrorOptions): SupDeskAPIError
       return new InvalidRequestError(options);
     case 'unauthorized':
       return new UnauthorizedError(options);
-    case 'forbidden':
-      return new ForbiddenError(options);
     case 'not_found':
       return new NotFoundError(options);
     case 'rate_limited':
@@ -211,8 +222,6 @@ export function createAPIError(options: SupDeskAPIErrorOptions): SupDeskAPIError
       return new InvalidRequestError(options);
     case 401:
       return new UnauthorizedError(options);
-    case 403:
-      return new ForbiddenError(options);
     case 404:
       return new NotFoundError(options);
     // An undocumented 429 shape is treated as throttling rather than quota:

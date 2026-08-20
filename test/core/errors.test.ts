@@ -20,7 +20,6 @@ describe('createAPIError', () => {
   it.each([
     ['invalid_request', 400, InvalidRequestError],
     ['unauthorized', 401, UnauthorizedError],
-    ['forbidden', 403, ForbiddenError],
     ['not_found', 404, NotFoundError],
     ['rate_limited', 429, RateLimitedError],
     ['limit_reached', 429, LimitReachedError],
@@ -47,7 +46,6 @@ describe('createAPIError', () => {
   it.each([
     [400, InvalidRequestError],
     [401, UnauthorizedError],
-    [403, ForbiddenError],
     [404, NotFoundError],
     [429, RateLimitedError],
     [502, InternalServerError],
@@ -94,6 +92,40 @@ describe('createAPIError', () => {
   });
 });
 
+describe('403 after the forbidden code was retired', () => {
+  it('arrives as the base class, not a subclass', () => {
+    // SupDesk no longer returns `forbidden` — writes work on every plan. A 403
+    // from a proxy or WAF must keep its status and body rather than be
+    // re-pointed at a subclass whose meaning the API no longer defines.
+    const error = createAPIError({ status: 403, code: '', message: 'blocked by WAF' });
+
+    expect(error).toBeInstanceOf(SupDeskAPIError);
+    expect(error.constructor).toBe(SupDeskAPIError);
+    expect(error).not.toBeInstanceOf(ForbiddenError);
+    expect(error.status).toBe(403);
+    expect(error.message).toBe('blocked by WAF');
+  });
+
+  it('is not re-pointed even when a stale `forbidden` code comes back', () => {
+    const error = createAPIError({ status: 403, code: 'forbidden', message: 'stale' });
+
+    expect(error.constructor).toBe(SupDeskAPIError);
+    expect(error.code).toBe('forbidden');
+  });
+});
+
+describe('ForbiddenError (deprecated)', () => {
+  it('is still exported and still a SupDeskAPIError', () => {
+    // Kept exported through 0.2.0 so existing imports keep resolving — removing
+    // it would be a module-load-time failure in ESM, not just a type error.
+    const error = new ForbiddenError({ status: 403, code: 'forbidden', message: 'x' });
+
+    expect(error).toBeInstanceOf(SupDeskAPIError);
+    expect(error).toBeInstanceOf(SupDeskError);
+    expect(error.name).toBe('ForbiddenError');
+  });
+});
+
 describe('error hierarchy', () => {
   it('keeps every error catchable as SupDeskError', () => {
     const errors = [
@@ -112,8 +144,8 @@ describe('error hierarchy', () => {
   it('sets a useful name on each class', () => {
     expect(new SupDeskConnectionError().name).toBe('SupDeskConnectionError');
     expect(new SupDeskTimeoutError(500).name).toBe('SupDeskTimeoutError');
-    expect(createAPIError({ status: 403, code: 'forbidden', message: 'x' }).name).toBe(
-      'ForbiddenError',
+    expect(createAPIError({ status: 404, code: 'not_found', message: 'x' }).name).toBe(
+      'NotFoundError',
     );
   });
 

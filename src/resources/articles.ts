@@ -36,12 +36,12 @@ export class Articles extends APIResource {
     return this.unwrap<Article>('GET', `/articles/${encodePathSegment(id)}`, { options });
   }
 
-  /** `POST /articles` — creates a draft. Requires a paid plan. */
+  /** `POST /articles` — creates a draft. */
   create(params: ArticleCreateParams, options?: CallOptions): Promise<Article> {
     return this.unwrap<Article>('POST', '/articles', { body: params, options });
   }
 
-  /** `PATCH /articles/:id` — also how an article is published. Requires a paid plan. */
+  /** `PATCH /articles/:id` — also how an article is published. */
   update(id: string, params: ArticleUpdateParams, options?: CallOptions): Promise<Article> {
     return this.unwrap<Article>('PATCH', `/articles/${encodePathSegment(id)}`, {
       body: params,
@@ -49,7 +49,7 @@ export class Articles extends APIResource {
     });
   }
 
-  /** `DELETE /articles/:id` — requires a paid plan. */
+  /** `DELETE /articles/:id` */
   delete(id: string, options?: CallOptions): Promise<void> {
     return this.empty('DELETE', `/articles/${encodePathSegment(id)}`, { options });
   }

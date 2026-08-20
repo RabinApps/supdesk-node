@@ -69,7 +69,7 @@ export {
   type WebhookPayload,
 } from './webhooks.js';
 
-export type { Locale, Open, PostStatus } from './types/common.js';
+export type { Locale, ModerationStatus, Open, PostStatus } from './types/common.js';
 export type * from './types/beta.js';
 export type * from './types/changelog.js';
 export type * from './types/feedback.js';

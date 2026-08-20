@@ -25,12 +25,12 @@ export class BetaPrograms extends APIResource {
     return this.unwrap<BetaProgram>('GET', `/beta/programs/${encodePathSegment(id)}`, { options });
   }
 
-  /** `POST /beta/programs` — requires a paid plan. */
+  /** `POST /beta/programs` */
   create(params: BetaProgramCreateParams, options?: CallOptions): Promise<BetaProgram> {
     return this.unwrap<BetaProgram>('POST', '/beta/programs', { body: params, options });
   }
 
-  /** `PATCH /beta/programs/:id` — requires a paid plan. */
+  /** `PATCH /beta/programs/:id` */
   update(
     id: string,
     params: BetaProgramUpdateParams,
@@ -42,7 +42,7 @@ export class BetaPrograms extends APIResource {
     });
   }
 
-  /** `DELETE /beta/programs/:id` — requires a paid plan. */
+  /** `DELETE /beta/programs/:id` */
   delete(id: string, options?: CallOptions): Promise<void> {
     return this.empty('DELETE', `/beta/programs/${encodePathSegment(id)}`, { options });
   }
@@ -71,7 +71,7 @@ export class BetaTesters extends APIResource {
     });
   }
 
-  /** `POST /beta/programs/:programId/testers` — requires a paid plan. */
+  /** `POST /beta/programs/:programId/testers` */
   create(
     programId: string,
     params: BetaTesterCreateParams,
@@ -80,7 +80,7 @@ export class BetaTesters extends APIResource {
     return this.unwrap<BetaTester>('POST', this.#path(programId), { body: params, options });
   }
 
-  /** `DELETE /beta/programs/:programId/testers/:id` — requires a paid plan. */
+  /** `DELETE /beta/programs/:programId/testers/:id` */
   delete(programId: string, id: string, options?: CallOptions): Promise<void> {
     return this.empty('DELETE', `${this.#path(programId)}/${encodePathSegment(id)}`, { options });
   }

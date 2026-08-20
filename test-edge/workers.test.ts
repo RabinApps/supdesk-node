@@ -7,7 +7,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  ForbiddenError,
   LimitReachedError,
   Page,
   RateLimitedError,
@@ -70,12 +69,13 @@ describe('client in workerd', () => {
   });
 
   it('maps error envelopes to typed errors', async () => {
-    const forbidden = createMockFetch({ status: 403, json: errorBody('forbidden', 'Paid plan required') });
+    const blocked = createMockFetch({ status: 403, json: errorBody('', 'blocked by WAF') });
     const quota = createMockFetch({ status: 429, json: errorBody('limit_reached', 'Out of quota') });
 
+    // `forbidden` was retired upstream: a stray 403 keeps its status on the base class.
     await expect(
-      new SupDesk({ apiKey: 'k', fetch: forbidden.fetch }).articles.create({ title: 'x' }),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+      new SupDesk({ apiKey: 'k', fetch: blocked.fetch }).articles.create({ title: 'x' }),
+    ).rejects.toMatchObject({ name: 'SupDeskAPIError', status: 403 });
 
     await expect(
       new SupDesk({ apiKey: 'k', fetch: quota.fetch }).submissions.create({

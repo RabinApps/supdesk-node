@@ -30,12 +30,12 @@ export class Messages extends APIResource {
     });
   }
 
-  /** `POST /messages` — opens a thread with its initial message. Requires a paid plan. */
+  /** `POST /messages` — opens a thread with its initial message. */
   create(params: ThreadCreateParams, options?: CallOptions): Promise<ThreadWithMessages> {
     return this.unwrap<ThreadWithMessages>('POST', '/messages', { body: params, options });
   }
 
-  /** `PATCH /messages/:threadId` — requires a paid plan. */
+  /** `PATCH /messages/:threadId` */
   update(
     threadId: string,
     params: ThreadUpdateParams,
@@ -47,12 +47,12 @@ export class Messages extends APIResource {
     });
   }
 
-  /** `DELETE /messages/:threadId` — requires a paid plan. */
+  /** `DELETE /messages/:threadId` */
   delete(threadId: string, options?: CallOptions): Promise<void> {
     return this.empty('DELETE', `/messages/${encodePathSegment(threadId)}`, { options });
   }
 
-  /** `POST /messages/:threadId/messages` — appends a reply. Requires a paid plan. */
+  /** `POST /messages/:threadId/messages` — appends a reply. */
   addMessage(
     threadId: string,
     params: MessageCreateParams,

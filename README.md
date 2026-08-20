@@ -43,8 +43,10 @@ await supdesk.submissions.create({
 ```
 
 API keys come from **Workspace Settings → API Keys** in the SupDesk console and are
-scoped to a single project. Reads work on every plan; **writes (`POST`/`PATCH`/`DELETE`)
-require a paid plan** and otherwise raise a `ForbiddenError`.
+scoped to a single project. **Reads and writes both work on every plan** — Free, Pro,
+Team and Business all have full API access. Creating a submission or feedback item is
+metered against your monthly quota (250 on Free), which raises `LimitReachedError` once
+exhausted.
 
 Read the key from a server-side environment variable, as above — never from a
 build-time constant or a client-exposed variable such as `NEXT_PUBLIC_*`, `VITE_*`,
@@ -52,7 +54,7 @@ build-time constant or a client-exposed variable such as `NEXT_PUBLIC_*`, `VITE_
 
 ## Security
 
-**The API key is a server-side secret.** It is project-scoped, and on a paid plan it can
+**The API key is a server-side secret.** It is project-scoped, and on every plan it can
 create, edit and delete submissions, feedback, changelog entries, help center articles,
 message threads, waitlist signups and beta programs — and read every end-user email
 address in your project. It is not a publishable key, and SupDesk has no browser-safe
@@ -151,18 +153,13 @@ Every failure is a subclass of `SupDeskError`, so one `catch` covers the lot whi
 `instanceof` still narrows to the specific case.
 
 ```ts
-import {
-  ForbiddenError,
-  LimitReachedError,
-  NotFoundError,
-  isSupDeskError,
-} from "supdesk";
+import { LimitReachedError, NotFoundError, isSupDeskError } from "supdesk";
 
 try {
   await supdesk.articles.create({ title: "How to export" });
 } catch (error) {
-  if (error instanceof ForbiddenError) {
-    // Valid key, but writes need a paid plan.
+  if (error instanceof NotFoundError) {
+    // No such category, or the help center is disabled.
   } else if (error instanceof LimitReachedError) {
     // Monthly submission quota exhausted.
   } else if (isSupDeskError(error)) {
@@ -175,11 +172,16 @@ try {
 | --------------------- | ------ | ----------------- |
 | `InvalidRequestError` | 400    | `invalid_request` |
 | `UnauthorizedError`   | 401    | `unauthorized`    |
-| `ForbiddenError`      | 403    | `forbidden`       |
 | `NotFoundError`       | 404    | `not_found`       |
 | `RateLimitedError`    | 429    | `rate_limited`    |
 | `LimitReachedError`   | 429    | `limit_reached`   |
 | `InternalServerError` | 5xx    | `internal_error`  |
+
+> **Deprecated:** `ForbiddenError` is still exported but the library never constructs it
+> — SupDesk retired the `forbidden` code once writes became available on every plan. An
+> `instanceof ForbiddenError` arm still compiles but can never match, so change it to
+> `SupDeskAPIError` now; the class is removed in 0.3.0. A 403 from a proxy or WAF arrives
+> as the base `SupDeskAPIError` with its status and body intact.
 
 Plus `SupDeskConnectionError`, `SupDeskTimeoutError`, `RequestTooLargeError` (the API
 caps requests at 1 MB, checked before sending), `SupDeskConfigurationError` and

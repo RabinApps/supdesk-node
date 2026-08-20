@@ -23,7 +23,7 @@ export class Waitlist extends APIResource {
     });
   }
 
-  /** `POST /waitlist/signups` — requires a paid plan. */
+  /** `POST /waitlist/signups` */
   create(params: WaitlistCreateParams, options?: CallOptions): Promise<WaitlistSignup> {
     return this.unwrap<WaitlistSignup>('POST', '/waitlist/signups', { body: params, options });
   }
@@ -40,7 +40,7 @@ export class Waitlist extends APIResource {
     });
   }
 
-  /** `DELETE /waitlist/signups/:id` — requires a paid plan. */
+  /** `DELETE /waitlist/signups/:id` */
   delete(id: string, options?: CallOptions): Promise<void> {
     return this.empty('DELETE', `/waitlist/signups/${encodePathSegment(id)}`, { options });
   }

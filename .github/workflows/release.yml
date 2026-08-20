@@ -25,7 +25,10 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          # Node 24 bundles npm 11.x. Trusted publishing requires npm >= 11.5.1,
+          # and Node 22 still ships 10.9.x — which fails as an opaque "need auth"
+          # because there is no NODE_AUTH_TOKEN to fall back on.
+          node-version: "24"
           cache: npm
           registry-url: https://registry.npmjs.org
 
@@ -75,6 +78,27 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: npm pack --dry-run
 
+      - name: Check npm supports trusted publishing
+        run: |
+          node -e '
+            const need = [11, 5, 1];
+            const got = process.argv[1].split(".").map(Number);
+            const ok =
+              got[0] > need[0] ||
+              (got[0] === need[0] &&
+                (got[1] > need[1] || (got[1] === need[1] && got[2] >= need[2])));
+            if (!ok) {
+              console.error(
+                `::error::npm ${process.argv[1]} is too old for trusted publishing (OIDC); ` +
+                  "need >= 11.5.1. Raise node-version or add `npm i -g npm@latest`."
+              );
+              process.exit(1);
+            }
+            console.log(`npm ${process.argv[1]} supports trusted publishing`);
+          ' "$(npm --version)"
+
+      # No --provenance and no NODE_AUTH_TOKEN: trusted publishing authenticates
+      # via the OIDC token from `id-token: write` and generates provenance itself.
       - name: Publish
         if: startsWith(github.ref, 'refs/tags/v')
-        run: npm publish --provenance --access public
+        run: npm publish --access public

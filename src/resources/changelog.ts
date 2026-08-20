@@ -29,12 +29,12 @@ export class Changelog extends APIResource {
     });
   }
 
-  /** `POST /changelog` — requires a paid plan. */
+  /** `POST /changelog` */
   create(params: ChangelogCreateParams, options?: CallOptions): Promise<ChangelogEntry> {
     return this.unwrap<ChangelogEntry>('POST', '/changelog', { body: params, options });
   }
 
-  /** `PATCH /changelog/:id` — requires a paid plan. */
+  /** `PATCH /changelog/:id` */
   update(
     id: string,
     params: ChangelogUpdateParams,
@@ -46,7 +46,7 @@ export class Changelog extends APIResource {
     });
   }
 
-  /** `DELETE /changelog/:id` — requires a paid plan. */
+  /** `DELETE /changelog/:id` */
   delete(id: string, options?: CallOptions): Promise<void> {
     return this.empty('DELETE', `/changelog/${encodePathSegment(id)}`, { options });
   }

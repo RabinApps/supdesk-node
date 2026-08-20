@@ -26,7 +26,7 @@ export class ArticleCategories extends APIResource {
     });
   }
 
-  /** `POST /article-categories` — requires a paid plan. */
+  /** `POST /article-categories` */
   create(params: ArticleCategoryCreateParams, options?: CallOptions): Promise<ArticleCategory> {
     return this.unwrap<ArticleCategory>('POST', '/article-categories', {
       body: params,
@@ -34,7 +34,7 @@ export class ArticleCategories extends APIResource {
     });
   }
 
-  /** `PATCH /article-categories/:id` — requires a paid plan. */
+  /** `PATCH /article-categories/:id` */
   update(
     id: string,
     params: ArticleCategoryUpdateParams,
@@ -46,7 +46,7 @@ export class ArticleCategories extends APIResource {
     });
   }
 
-  /** `DELETE /article-categories/:id` — requires a paid plan. */
+  /** `DELETE /article-categories/:id` */
   delete(id: string, options?: CallOptions): Promise<void> {
     return this.empty('DELETE', `/article-categories/${encodePathSegment(id)}`, { options });
   }

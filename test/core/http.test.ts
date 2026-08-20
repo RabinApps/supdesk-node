@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HttpClient, MAX_REQUEST_BYTES, parseResponse } from '../../src/core/http.js';
 import {
-  ForbiddenError,
   InternalServerError,
   LimitReachedError,
   NotFoundError,
@@ -169,7 +168,6 @@ describe('response handling', () => {
   it.each([
     [400, 'invalid_request'],
     [401, 'unauthorized'],
-    [403, 'forbidden'],
     [404, 'not_found'],
   ] as const)('turns a %i envelope into a typed error', async (status, code) => {
     const { client } = makeClient({ status, json: errorBody(code, 'nope') });
@@ -182,15 +180,28 @@ describe('response handling', () => {
     expect(error.message).toBe('nope');
   });
 
-  it('surfaces a paid-plan write rejection as ForbiddenError', async () => {
+  it('surfaces a missing resource as NotFoundError', async () => {
     const { client } = makeClient({
-      status: 403,
-      json: errorBody('forbidden', 'Writes require a paid plan.'),
+      status: 404,
+      json: errorBody('not_found', 'No article with that id in your project.'),
     });
 
     await expect(
-      client.request({ method: 'POST', path: '/articles', body: {} }),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+      client.request({ method: 'PATCH', path: '/articles/a_1', body: {} }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('passes an unrecognised 403 through as the base error', async () => {
+    // `forbidden` was retired upstream, so nothing maps 403 to a subclass now.
+    const { client } = makeClient(
+      { status: 403, json: errorBody('', 'blocked by WAF') },
+      { maxRetries: 0 },
+    );
+
+    const error = await captureError(client.request({ method: 'POST', path: '/articles', body: {} }));
+
+    expect(error.constructor).toBe(SupDeskAPIError);
+    expect(error.status).toBe(403);
   });
 
   it('keeps a non-JSON error body as text instead of throwing', async () => {

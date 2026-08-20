@@ -23,7 +23,7 @@ export class Submissions extends APIResource {
   /**
    * `POST /submissions`
    *
-   * Counts against the monthly submission quota and requires a paid plan.
+   * Counts against the monthly submission quota.
    */
   create(params: SubmissionCreateParams, options?: CallOptions): Promise<Submission> {
     return this.unwrap<Submission>('POST', '/submissions', { body: params, options });

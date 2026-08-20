@@ -8,11 +8,11 @@
  *   deno run --allow-read test-edge/deno-smoke.ts
  */
 import {
-  ForbiddenError,
   LimitReachedError,
   Page,
   SUPDESK_SIGNATURE_HEADER,
   SupDesk,
+  SupDeskAPIError,
   computeWebhookSignature,
   constructEventFromRequest,
   verifyWebhookSignature,
@@ -94,15 +94,24 @@ for await (const article of page) collected.push(article.id);
 check('async iteration works', collected.length === 1 && collected[0] === 'a_1');
 
 // ── typed errors ─────────────────────────────────────────────────────────────
-const forbidden = new SupDesk({
+// `forbidden` was retired upstream — writes work on every plan — so a stray 403
+// from a proxy or WAF must stay on the base class rather than be re-pointed.
+const blocked = new SupDesk({
   apiKey: 'k',
-  fetch: stubFetch(403, { error: { code: 'forbidden', message: 'Paid plan required' } }),
+  fetch: stubFetch(403, { error: { code: '', message: 'blocked by WAF' } }),
 });
-await expectRejection(
-  'maps 403 to ForbiddenError',
-  forbidden.articles.create({ title: 'x' }),
-  ForbiddenError,
-);
+try {
+  await blocked.articles.create({ title: 'x' });
+  check('maps an unrecognised 403 to the base SupDeskAPIError', false);
+} catch (error) {
+  // Constructor identity, not instanceof: every subclass would satisfy instanceof.
+  check(
+    'maps an unrecognised 403 to the base SupDeskAPIError',
+    error instanceof SupDeskAPIError &&
+      error.constructor === SupDeskAPIError &&
+      error.status === 403,
+  );
+}
 
 const quota = new SupDesk({
   apiKey: 'k',

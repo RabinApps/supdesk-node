@@ -19,8 +19,7 @@ export class FeedbackResource extends APIResource {
   /**
    * `POST /feedback`
    *
-   * Metered against the same monthly submission quota as `submissions.create`
-   * and requires a paid plan.
+   * Metered against the same monthly submission quota as `submissions.create`.
    */
   create(params: FeedbackCreateParams, options?: CallOptions): Promise<Feedback> {
     return this.unwrap<Feedback>('POST', '/feedback', { body: params, options });

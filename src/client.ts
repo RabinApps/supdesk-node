@@ -15,9 +15,9 @@ export interface SupDeskOptions {
   /**
    * Project-scoped API key from Workspace Settings → API Keys (e.g. `sd_live_…`).
    *
-   * **Server-side only.** This key authenticates as your whole project — on a
-   * paid plan it can create, edit and delete submissions, changelog entries,
-   * help center articles, message threads, waitlist signups and beta programs.
+   * **Server-side only.** This key authenticates as your whole project — it can
+   * create, edit and delete submissions, changelog entries, help center articles,
+   * message threads, waitlist signups and beta programs, on every plan.
    * Anything shipped to a browser is public, so never put it in client-side
    * code, a bundler `define`, or a `NEXT_PUBLIC_*` / `VITE_*` environment
    * variable. Call SupDesk from your own backend and expose only what your

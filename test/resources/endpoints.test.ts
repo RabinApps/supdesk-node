@@ -41,6 +41,14 @@ const CASES: EndpointCase[] = [
     search: 'status=open&type=bug&limit=50&offset=10',
   },
   {
+    name: 'submissions.list by backlog',
+    invoke: (c) => c.submissions.list({ status: 'backlog' }),
+    response: listResponse,
+    method: 'GET',
+    pathname: '/v1/submissions',
+    search: 'status=backlog',
+  },
+  {
     name: 'submissions.get',
     invoke: (c) => c.submissions.get('sub_1'),
     response: objectResponse,
@@ -55,6 +63,25 @@ const CASES: EndpointCase[] = [
     method: 'POST',
     pathname: '/v1/submissions',
     body: { type: 'bug', title: 'Broken', email: 'a@example.com' },
+  },
+  {
+    name: 'submissions.create in a new locale',
+    invoke: (c) =>
+      c.submissions.create({
+        type: 'feature',
+        title: 'دعم اللغة العربية',
+        email: 'a@example.com',
+        locale: 'ar',
+      }),
+    response: objectResponse,
+    method: 'POST',
+    pathname: '/v1/submissions',
+    body: {
+      type: 'feature',
+      title: 'دعم اللغة العربية',
+      email: 'a@example.com',
+      locale: 'ar',
+    },
   },
 
   // ── feedback ───────────────────────────────────────────────────────────────
@@ -424,6 +451,30 @@ describe('return values', () => {
       id: 'sub_1',
       title: 'Broken',
     });
+  });
+
+  it('surfaces is_private and moderation_status on a post', async () => {
+    const mock = createMockFetch({
+      json: {
+        data: {
+          id: 'sub_1',
+          type: 'bug',
+          title: 'Held for review',
+          body: '',
+          status: 'backlog',
+          is_private: true,
+          moderation_status: 'pending',
+          created_at: '2026-08-19T09:00:00Z',
+        },
+      },
+    });
+    const client = new SupDesk({ apiKey: 'k', fetch: mock.fetch });
+
+    const submission = await client.submissions.get('sub_1');
+
+    expect(submission.is_private).toBe(true);
+    expect(submission.moderation_status).toBe('pending');
+    expect(submission.status).toBe('backlog');
   });
 
   it('returns an auto-paging Page from list endpoints', async () => {
