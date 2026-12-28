@@ -6,7 +6,7 @@ export interface ChangelogEntry {
   id: string;
   title: string;
   body: string | null;
-  /** Free-form labels such as `New`, `Improved`, `Fixed`. */
+  /** `new`, `improved` or `fixed`. */
   labels: string[];
   /** ISO 8601 timestamp, or `null` while the entry is a draft. */
   published_at: string | null;
@@ -27,6 +27,7 @@ export interface ChangelogCreateParams {
   title: string;
   /** Markdown. */
   body?: string;
+  /** `new`, `improved` or `fixed`, in lowercase. The API drops anything else. */
   labels?: string[];
   /** Semver, unique per project. Defaults to the highest existing version + 0.0.1. */
   version?: string;

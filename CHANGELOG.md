@@ -40,6 +40,11 @@ changes, so `^0.1.0` will not resolve to 0.2.0 — upgrade deliberately.
 - `ChangelogLocale`, the 26 languages a changelog entry accepts, and types for the beta
   program and tester statuses.
 
+### Fixed
+
+- The docs for changelog labels. The API accepts only `new`, `improved` and `fixed`, in
+  lowercase, and silently drops anything else.
+
 ## 0.2.0
 
 ### Deprecated
