@@ -45,6 +45,8 @@ describe('SupDesk', () => {
       'articles',
       'beta',
       'changelog',
+      'customers',
+      'events',
       'feedback',
       'messages',
       'submissions',

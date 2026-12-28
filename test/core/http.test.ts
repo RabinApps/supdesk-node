@@ -191,8 +191,20 @@ describe('response handling', () => {
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
+  it('exposes every invalid field, dropping malformed entries', async () => {
+    const details = [{ field: 'note', message: 'note is required.' }];
+    const { client } = makeClient({
+      status: 400,
+      json: { error: { code: 'invalid_request', message: 'x', details: [...details, null, 1] } },
+    });
+
+    const error = await captureError(client.request({ method: 'POST', path: '/x', body: {} }));
+
+    expect(error.details).toEqual(details);
+  });
+
   it('passes an unrecognised 403 through as the base error', async () => {
-    // `forbidden` was retired upstream, so nothing maps 403 to a subclass now.
+    // Only the `forbidden` code means a missing scope; a WAF's 403 does not.
     const { client } = makeClient(
       { status: 403, json: errorBody('', 'blocked by WAF') },
       { maxRetries: 0 },

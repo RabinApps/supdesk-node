@@ -56,7 +56,7 @@ build-time constant or a client-exposed variable such as `NEXT_PUBLIC_*`, `VITE_
 
 **The API key is a server-side secret.** It is project-scoped, and on every plan it can
 create, edit and delete submissions, feedback, changelog entries, help center articles,
-message threads, waitlist signups and beta programs — and read every end-user email
+message threads, customers, waitlist signups and beta programs — and read every end-user email
 address in your project. It is not a publishable key, and SupDesk has no browser-safe
 equivalent.
 
@@ -110,21 +110,68 @@ const supdesk = new SupDesk({
 });
 ```
 
-Every method also takes per-call `{ signal, timeout, headers }` as a final argument.
+Every method also takes per-call `{ signal, timeout, headers, idempotencyKey }` as a final
+argument.
 
 ## Resources
 
 | Accessor            | Methods                                              |
 | ------------------- | ---------------------------------------------------- |
-| `submissions`       | `list` `get` `create`                                |
-| `feedback`          | `list` `get` `create`                                |
+| `submissions`       | `list` `get` `create` `update` `delete`              |
+| `feedback`          | `list` `get` `create` `update` `delete`              |
 | `changelog`         | `list` `get` `create` `update` `delete`              |
-| `messages`          | `list` `get` `create` `update` `delete` `addMessage` |
+| `messages`          | `list` `get` `create` `update` `delete` `addMessage` `claim` `release` `handoff` `listNotes` `addNote` |
 | `waitlist`          | `list` `get` `create` `update` `delete`              |
 | `beta.programs`     | `list` `get` `create` `update` `delete`              |
 | `beta.testers`      | `list` `get` `create` `delete`                       |
 | `articles`          | `list` `search` `get` `create` `update` `delete`     |
 | `articleCategories` | `list` `get` `create` `update` `delete`              |
+| `customers`         | `list` `get` `create` `update` `delete`              |
+| `events`            | `list`                                               |
+
+`delete` needs a key with the `admin` scope. Deleting a customer also deletes their threads,
+posts and satisfaction ratings.
+
+## Working a shared queue
+
+Claims stop two agents picking up the same thread, and `ifMatch` stops one overwriting the
+other's change.
+
+```ts
+import { ConflictError } from "supdesk";
+
+const queue = await supdesk.messages.list({
+  status: "open",
+  claimed: false,
+  sort: "updated_at",
+  order: "asc",
+});
+
+for (const { id } of queue.data) {
+  try {
+    const thread = await supdesk.messages.claim(id);
+    // Throws PreconditionFailedError if the thread changed after the claim.
+    await supdesk.messages.update(
+      id,
+      { priority: "high" },
+      { ifMatch: thread.updated_at },
+    );
+    await supdesk.messages.handoff(id, { note: "Needs a refund", to: "billing" });
+  } catch (error) {
+    if (!(error instanceof ConflictError)) throw error; // someone else has it
+  }
+}
+```
+
+To follow changes, store the cursor `events.list()` returns and pass it back:
+
+```ts
+const { data, pagination } = await supdesk.events.list({ after: lastSeen });
+lastSeen = pagination.next_cursor; // set even when nothing is new
+```
+
+`messages.listNotes()` also uses a cursor. The first page holds the newest notes; pass
+`next_cursor` as `cursor` until it is `null` to read older ones.
 
 ## Pagination
 
@@ -172,16 +219,17 @@ try {
 | --------------------- | ------ | ----------------- |
 | `InvalidRequestError` | 400    | `invalid_request` |
 | `UnauthorizedError`   | 401    | `unauthorized`    |
+| `ForbiddenError`      | 403    | `forbidden`       |
 | `NotFoundError`       | 404    | `not_found`       |
+| `ConflictError`       | 409    | `conflict`        |
+| `PreconditionFailedError` | 412 | `precondition_failed` |
 | `RateLimitedError`    | 429    | `rate_limited`    |
 | `LimitReachedError`   | 429    | `limit_reached`   |
 | `InternalServerError` | 5xx    | `internal_error`  |
 
-> **Deprecated:** `ForbiddenError` is still exported but the library never constructs it
-> — SupDesk retired the `forbidden` code once writes became available on every plan. An
-> `instanceof ForbiddenError` arm still compiles but can never match, so change it to
-> `SupDeskAPIError` now; the class is removed in 0.3.0. A 403 from a proxy or WAF arrives
-> as the base `SupDeskAPIError` with its status and body intact.
+`ForbiddenError` means the API key lacks the scope the request needs. A 403 from a proxy or
+WAF has no `forbidden` code and arrives as the base `SupDeskAPIError`. On validation failures,
+`error.details` lists every invalid field.
 
 Plus `SupDeskConnectionError`, `SupDeskTimeoutError`, `RequestTooLargeError` (the API
 caps requests at 1 MB, checked before sending), `SupDeskConfigurationError` and
@@ -189,18 +237,19 @@ caps requests at 1 MB, checked before sending), `SupDeskConfigurationError` and
 
 ## Retries
 
-The client retries with exponential backoff and jitter, honouring `Retry-After` when a
-proxy supplies one. Two behaviours are worth knowing about:
+The client retries with exponential backoff and jitter, honouring `Retry-After`
+up to 8 seconds. Two behaviours are worth knowing about:
 
 - **`limit_reached` is never retried.** It shares HTTP 429 with `rate_limited`, but a
   monthly quota will not clear inside a backoff window — retrying just burns more of
   your 120-requests-per-minute budget. The two are told apart by `code`, not status.
-- **`POST` is not replayed** on network errors or 5xx by default. SupDesk has no
-  idempotency key, and `submissions.create` / `feedback.create` are metered, so a
-  request that failed _after_ the server accepted it would double-charge your quota and
-  file the end user's ticket twice. A 429 `rate_limited` is still retried on any method,
-  because the server states it did not process the request. Opt in with
-  `retryUnsafeMethods: true`.
+- **`POST` is not replayed** on network errors or 5xx by default.
+  `submissions.create` / `feedback.create` are metered, so a request that failed _after_
+  the server accepted it would double-charge your quota and file the end user's ticket
+  twice. Pass `idempotencyKey` and that call is retried safely: SupDesk returns the
+  original response to a repeat for 24 hours. A 429 `rate_limited` is still retried on any method,
+  because the server states it did not process the request. To replay every `POST` without a
+  key, set `retryUnsafeMethods: true`.
 
 ## Webhooks
 
@@ -234,6 +283,11 @@ export default {
 > that parse JSON for you (Express's `express.json()`, Next.js route handlers using
 > `await req.json()`) break verification, because `JSON.stringify` will not reproduce the
 > original whitespace and key order. Capture the raw body first.
+
+The original signature covers only the body, so a captured delivery can be replayed.
+`constructEventV2FromRequest(request, secret)` checks the newer `X-SupDesk-Signature-V2`
+instead, which also covers `X-SupDesk-Timestamp`, and rejects anything over five minutes old.
+Drop duplicates by `event.id`, which is the same on every retry.
 
 Lower-level helpers: `verifyWebhookSignature({ payload, signature, secret })` returns a
 boolean, `constructEvent` throws on mismatch, `computeWebhookSignature` builds fixtures,

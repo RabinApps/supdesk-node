@@ -4,6 +4,47 @@ All notable changes to `supdesk` are documented here. This project follows
 [Semantic Versioning](https://semver.org/). Below 1.0.0 the minor slot carries breaking
 changes, so `^0.1.0` will not resolve to 0.2.0 — upgrade deliberately.
 
+## 0.3.0
+
+### Breaking
+
+- `messages.update` returns `Thread`, not `ThreadWithMessages`. The API never sent
+  `messages` in that response, so the field was always `undefined`.
+- Response fields the API can send as `null` are now typed that way: `body` on posts and
+  changelog entries, `Thread.subject`, `Article.excerpt`, `ArticleSearchResult.snippet`,
+  `ArticleCategory.description`, and `version`, `summary`, `access_url` and
+  `access_instructions` on `BetaProgram`. Runtime values have not changed.
+- A 403 with the `forbidden` code is thrown as `ForbiddenError` again. 0.2.0 deprecated the
+  class; the API now returns the code when a key lacks a scope, so it stays.
+- `MAX_REQUEST_BYTES` is 1,000,000, the limit the API enforces, not 1,048,576.
+- New response fields are required on their interfaces, so hand-written fixtures need them:
+  `device_context` on posts, `agent_name` on `Message`, `id` on webhook events, and the
+  `Thread` fields below.
+
+### Added
+
+- `customers`: `list`, `get`, `create`, `update` (including linking) and `delete`.
+- `events.list`, the project's change feed.
+- `submissions` and `feedback`: `update`, `delete`, and `device` on create.
+- `messages`: `claim`, `release`, `handoff`, `listNotes` and `addNote`.
+- `messages.list` filters `priority`, `claimed`, `external_id`, `updated_after`, `sort` and
+  `order`; `sender`, `priority`, `external_id` and `notify` on `messages.create`; `priority`
+  on `messages.update`; `notify` on `messages.addMessage`.
+- The `wont_fix` thread status, and `priority`, `moderation_status`, `external_id`,
+  `claimed_by_key_id`, `claimed_at` and `updated_at` on `Thread`.
+- `idempotencyKey` on every call, which also makes a failed `POST` safe to retry, and
+  `ifMatch` on `messages.update`.
+- `ConflictError` (409), `PreconditionFailedError` (412) and `error.details`.
+- Webhooks: the `post.merged` event, and `verifyWebhookSignatureV2`, `constructEventV2` and
+  `constructEventV2FromRequest`, which reject replayed deliveries.
+- `ChangelogLocale`, the 26 languages a changelog entry accepts, and types for the beta
+  program and tester statuses.
+
+### Fixed
+
+- The docs for changelog labels. The API accepts only `new`, `improved` and `fixed`, in
+  lowercase, and silently drops anything else.
+
 ## 0.2.0
 
 ### Deprecated

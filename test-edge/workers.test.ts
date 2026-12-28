@@ -72,7 +72,7 @@ describe('client in workerd', () => {
     const blocked = createMockFetch({ status: 403, json: errorBody('', 'blocked by WAF') });
     const quota = createMockFetch({ status: 429, json: errorBody('limit_reached', 'Out of quota') });
 
-    // `forbidden` was retired upstream: a stray 403 keeps its status on the base class.
+    // Without the `forbidden` code, a 403 keeps its status on the base class.
     await expect(
       new SupDesk({ apiKey: 'k', fetch: blocked.fetch }).articles.create({ title: 'x' }),
     ).rejects.toMatchObject({ name: 'SupDeskAPIError', status: 403 });

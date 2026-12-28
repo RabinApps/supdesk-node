@@ -4,12 +4,25 @@ import type { WaitlistSignup } from './types/waitlist.js';
 /** The header SupDesk signs every webhook delivery with. */
 export const SUPDESK_SIGNATURE_HEADER = 'X-SupDesk-Signature';
 
+/** Signs the delivery timestamp together with the body, so a replay can be rejected. */
+export const SUPDESK_SIGNATURE_V2_HEADER = 'X-SupDesk-Signature-V2';
+
+/** When the delivery was sent, in Unix seconds. Covered by the V2 signature. */
+export const SUPDESK_TIMESTAMP_HEADER = 'X-SupDesk-Timestamp';
+
+/** The event's `id`, the same on every retry. */
+export const SUPDESK_EVENT_ID_HEADER = 'X-SupDesk-Event-Id';
+
+/** How old a V2-signed delivery may be before it is rejected. */
+export const DEFAULT_WEBHOOK_TOLERANCE_SECONDS = 300;
+
 /** Every event type SupDesk documents. */
 export type SupDeskWebhookEventType =
   | 'post.created'
   | 'post.updated'
   | 'post.deleted'
   | 'post.status_changed'
+  | 'post.merged'
   | 'comment.created'
   | 'comment.updated'
   | 'comment.deleted'
@@ -34,11 +47,20 @@ export interface SupDeskWebhookEnvelope<
   TType extends SupDeskWebhookEventType = SupDeskWebhookEventType,
   TData = UnknownEventData,
 > {
+  /** Unique per event and the same on every retry, so use it to drop duplicates. */
+  id: string;
   event: TType;
   /** ISO 8601 timestamp. */
   timestamp: string;
   project_id: string;
   data: TData;
+}
+
+/** The duplicate post, and the post its votes and comments moved to. */
+export interface PostMergedData {
+  source_id: string;
+  target_id: string;
+  created_at?: string;
 }
 
 /** Discriminated union over `event`, so a `switch` narrows `data`. */
@@ -47,6 +69,7 @@ export type SupDeskWebhookEvent =
   | SupDeskWebhookEnvelope<'post.updated'>
   | SupDeskWebhookEnvelope<'post.deleted'>
   | SupDeskWebhookEnvelope<'post.status_changed'>
+  | SupDeskWebhookEnvelope<'post.merged', PostMergedData>
   | SupDeskWebhookEnvelope<'comment.created'>
   | SupDeskWebhookEnvelope<'comment.updated'>
   | SupDeskWebhookEnvelope<'comment.deleted'>
@@ -75,6 +98,19 @@ export interface VerifyWebhookOptions {
   signature: string;
   /** The webhook's signing secret. */
   secret: string;
+}
+
+export interface VerifyWebhookV2Options {
+  /** The raw request body, as for {@link VerifyWebhookOptions.payload}. */
+  payload: WebhookPayload;
+  /** The `X-SupDesk-Signature-V2` header value. */
+  signature: string;
+  /** The `X-SupDesk-Timestamp` header value. */
+  timestamp: string;
+  /** The webhook's signing secret. */
+  secret: string;
+  /** Maximum age, and clock skew, in seconds. Defaults to 300. */
+  toleranceSeconds?: number;
 }
 
 const encoder = new TextEncoder();
@@ -178,6 +214,62 @@ export async function verifyWebhookSignature(options: VerifyWebhookOptions): Pro
 }
 
 /**
+ * Verifies a V2 signature, which also covers the delivery timestamp.
+ *
+ * Prefer this over {@link verifyWebhookSignature}: the original signature covers
+ * only the body, so a captured delivery stays valid forever. Returns `false` for
+ * a bad signature or a timestamp outside the tolerance.
+ */
+export async function verifyWebhookSignatureV2(options: VerifyWebhookV2Options): Promise<boolean> {
+  const { payload, signature, timestamp, secret } = options;
+  const tolerance = options.toleranceSeconds ?? DEFAULT_WEBHOOK_TOLERANCE_SECONDS;
+
+  if (typeof timestamp !== 'string' || !/^\d+$/.test(timestamp)) return false;
+  if (!(Math.abs(Date.now() / 1000 - Number(timestamp)) <= tolerance)) return false;
+
+  const prefix = encoder.encode(`${timestamp}.`);
+  const body = toBytes(payload);
+  const signed = new Uint8Array(prefix.byteLength + body.byteLength);
+  signed.set(prefix);
+  signed.set(body, prefix.byteLength);
+
+  return verifyWebhookSignature({ payload: signed, signature, secret });
+}
+
+/**
+ * Verifies a V2 signature and parses the payload into a typed event.
+ *
+ * @throws {SupDeskSignatureVerificationError} if the signature does not match,
+ * the delivery is too old, or the verified payload is not valid JSON.
+ */
+export async function constructEventV2(
+  options: VerifyWebhookV2Options,
+): Promise<SupDeskWebhookEvent> {
+  if (!(await verifyWebhookSignatureV2(options))) {
+    throw new SupDeskSignatureVerificationError(
+      'Webhook V2 signature does not match the payload and timestamp, or the delivery is too ' +
+        'old. Make sure you are passing the raw request body.',
+    );
+  }
+  return parseEvent(options.payload);
+}
+
+/** {@link constructEventV2}, reading the body and headers from a `Request`. */
+export async function constructEventV2FromRequest(
+  request: Request,
+  secret: string,
+  options: { toleranceSeconds?: number } = {},
+): Promise<SupDeskWebhookEvent> {
+  return constructEventV2({
+    ...options,
+    payload: await request.text(),
+    signature: request.headers.get(SUPDESK_SIGNATURE_V2_HEADER) ?? '',
+    timestamp: request.headers.get(SUPDESK_TIMESTAMP_HEADER) ?? '',
+    secret,
+  });
+}
+
+/**
  * Verifies a payload and parses it into a typed event.
  *
  * @throws {SupDeskSignatureVerificationError} if the signature does not match,
@@ -193,10 +285,11 @@ export async function constructEvent(
     );
   }
 
-  const text =
-    typeof options.payload === 'string'
-      ? options.payload
-      : new TextDecoder().decode(toBytes(options.payload));
+  return parseEvent(options.payload);
+}
+
+function parseEvent(payload: WebhookPayload): SupDeskWebhookEvent {
+  const text = typeof payload === 'string' ? payload : new TextDecoder().decode(toBytes(payload));
 
   try {
     return JSON.parse(text) as SupDeskWebhookEvent;

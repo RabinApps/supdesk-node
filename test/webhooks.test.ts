@@ -5,7 +5,10 @@ import {
   computeWebhookSignature,
   constructEvent,
   constructEventFromRequest,
+  constructEventV2,
+  constructEventV2FromRequest,
   verifyWebhookSignature,
+  verifyWebhookSignatureV2,
 } from '../src/webhooks.js';
 import { SupDeskError, SupDeskSignatureVerificationError } from '../src/core/errors.js';
 
@@ -191,6 +194,64 @@ describe('constructEventFromRequest', () => {
     });
 
     await expect(constructEventFromRequest(request, SECRET)).rejects.toBeInstanceOf(
+      SupDeskSignatureVerificationError,
+    );
+  });
+});
+
+describe('V2 signatures', () => {
+  const now = () => String(Math.floor(Date.now() / 1000));
+
+  it('matches the documented HMAC of "<timestamp>.<body>"', async () => {
+    const timestamp = now();
+    const signature = await sign(`${timestamp}.${RAW_PAYLOAD}`);
+    const options = { payload: RAW_PAYLOAD, signature, timestamp, secret: SECRET };
+
+    expect(await verifyWebhookSignatureV2(options)).toBe(true);
+    expect(await constructEventV2(options)).toEqual(EVENT);
+    expect(await verifyWebhookSignatureV2({ ...options, secret: 'other' })).toBe(false);
+  });
+
+  it('rejects a replayed, future, malformed or altered timestamp', async () => {
+    for (const timestamp of [String(Number(now()) - 301), String(Number(now()) + 400), '', '1e9']) {
+      const signature = await sign(`${timestamp}.${RAW_PAYLOAD}`);
+      expect(
+        await verifyWebhookSignatureV2({ payload: RAW_PAYLOAD, signature, timestamp, secret: SECRET }),
+      ).toBe(false);
+    }
+
+    const signature = await sign(`${Number(now()) - 100}.${RAW_PAYLOAD}`);
+    await expect(
+      constructEventV2({ payload: RAW_PAYLOAD, signature, timestamp: now(), secret: SECRET }),
+    ).rejects.toBeInstanceOf(SupDeskSignatureVerificationError);
+  });
+
+  it('honours a custom tolerance', async () => {
+    const timestamp = String(Number(now()) - 500);
+    const signature = await sign(`${timestamp}.${RAW_PAYLOAD}`);
+
+    expect(
+      await verifyWebhookSignatureV2({
+        payload: RAW_PAYLOAD,
+        signature,
+        timestamp,
+        secret: SECRET,
+        toleranceSeconds: 600,
+      }),
+    ).toBe(true);
+  });
+
+  it('reads the headers from a Request, and refuses one without them', async () => {
+    const timestamp = now();
+    const headers = {
+      'X-SupDesk-Timestamp': timestamp,
+      'X-SupDesk-Signature-V2': await sign(`${timestamp}.${RAW_PAYLOAD}`),
+    };
+    const request = (init: Record<string, string>) =>
+      new Request('https://example.com', { method: 'POST', body: RAW_PAYLOAD, headers: init });
+
+    expect(await constructEventV2FromRequest(request(headers), SECRET)).toEqual(EVENT);
+    await expect(constructEventV2FromRequest(request({}), SECRET)).rejects.toBeInstanceOf(
       SupDeskSignatureVerificationError,
     );
   });

@@ -94,8 +94,8 @@ for await (const article of page) collected.push(article.id);
 check('async iteration works', collected.length === 1 && collected[0] === 'a_1');
 
 // ── typed errors ─────────────────────────────────────────────────────────────
-// `forbidden` was retired upstream — writes work on every plan — so a stray 403
-// from a proxy or WAF must stay on the base class rather than be re-pointed.
+// Only the `forbidden` code means a missing key scope, so a 403 from a proxy or
+// WAF must stay on the base class.
 const blocked = new SupDesk({
   apiKey: 'k',
   fetch: stubFetch(403, { error: { code: '', message: 'blocked by WAF' } }),
