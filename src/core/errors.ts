@@ -4,15 +4,16 @@
  * Note that `limit_reached` and `rate_limited` share HTTP 429, which is why
  * dispatch happens on the code and only falls back to the status.
  *
- * `forbidden` is retained for backwards compatibility but is no longer returned:
- * write access is available on every plan, and the plan gate was the only thing
- * that raised it. It is removed in 0.3.0.
+ * `forbidden` means the API key lacks a scope (`read`, `write` or `admin`), not
+ * that a plan does not include the feature.
  */
 export type SupDeskErrorCode =
   | 'invalid_request'
   | 'unauthorized'
   | 'forbidden'
   | 'not_found'
+  | 'conflict'
+  | 'precondition_failed'
   | 'limit_reached'
   | 'rate_limited'
   | 'internal_error';
@@ -20,6 +21,15 @@ export type SupDeskErrorCode =
 /** The `error` object inside a SupDesk error response. */
 export interface SupDeskErrorPayload {
   code: string;
+  message: string;
+  /** Present on validation failures: one entry per invalid field. */
+  details?: SupDeskErrorDetail[];
+}
+
+/** One field-level validation problem. */
+export interface SupDeskErrorDetail {
+  /** Dotted path of the offending field, or `''` for the body as a whole. */
+  field: string;
   message: string;
 }
 
@@ -90,6 +100,7 @@ export interface SupDeskAPIErrorOptions {
   message: string;
   headers?: Headers;
   body?: unknown;
+  details?: SupDeskErrorDetail[];
 }
 
 /** The API responded, but with a non-2xx status. */
@@ -102,6 +113,8 @@ export class SupDeskAPIError extends SupDeskError {
   readonly headers: Headers | undefined;
   /** Parsed response body, or the raw text when it was not JSON. */
   readonly body: unknown;
+  /** Every invalid field on a validation failure; empty otherwise. */
+  readonly details: SupDeskErrorDetail[];
   /** Opportunistic — SupDesk does not document a request-id header. */
   readonly requestId: string | undefined;
 
@@ -112,6 +125,7 @@ export class SupDeskAPIError extends SupDeskError {
     this.code = options.code;
     this.headers = options.headers;
     this.body = options.body;
+    this.details = options.details ?? [];
     this.requestId =
       options.headers?.get('x-request-id') ??
       options.headers?.get('x-supdesk-request-id') ??
@@ -136,14 +150,11 @@ export class UnauthorizedError extends SupDeskAPIError {
 }
 
 /**
- * 403 — valid key, but the plan did not allow the action.
+ * 403 `forbidden` — the key is valid but lacks the scope this request needs.
  *
- * @deprecated SupDesk no longer returns the `forbidden` code: writes are available
- * on every plan, and the plan gate was the only thing that raised it. The library
- * never constructs this class any more, so an `instanceof ForbiddenError` check can
- * never match — a 403 from a proxy or WAF now arrives as the base
- * {@link SupDeskAPIError} with its status and body intact. Kept exported so existing
- * imports keep resolving; removed in 0.3.0. Catch {@link SupDeskAPIError} instead.
+ * Not worth retrying: use a key with the `read`, `write` or `admin` scope the
+ * message names. A 403 without the `forbidden` code (a proxy, a WAF) arrives as
+ * the base {@link SupDeskAPIError} instead.
  */
 export class ForbiddenError extends SupDeskAPIError {
   constructor(options: SupDeskAPIErrorOptions) {
@@ -157,6 +168,28 @@ export class NotFoundError extends SupDeskAPIError {
   constructor(options: SupDeskAPIErrorOptions) {
     super(options);
     this.name = 'NotFoundError';
+  }
+}
+
+/**
+ * 409 `conflict` — another API key holds the thread's claim, or a request with
+ * the same idempotency key is still being processed.
+ */
+export class ConflictError extends SupDeskAPIError {
+  constructor(options: SupDeskAPIErrorOptions) {
+    super(options);
+    this.name = 'ConflictError';
+  }
+}
+
+/**
+ * 412 `precondition_failed` — the record changed since you read it, so the
+ * `ifMatch` update was not applied. Fetch it again before deciding what to do.
+ */
+export class PreconditionFailedError extends SupDeskAPIError {
+  constructor(options: SupDeskAPIErrorOptions) {
+    super(options);
+    this.name = 'PreconditionFailedError';
   }
 }
 
@@ -205,8 +238,14 @@ export function createAPIError(options: SupDeskAPIErrorOptions): SupDeskAPIError
       return new InvalidRequestError(options);
     case 'unauthorized':
       return new UnauthorizedError(options);
+    case 'forbidden':
+      return new ForbiddenError(options);
     case 'not_found':
       return new NotFoundError(options);
+    case 'conflict':
+      return new ConflictError(options);
+    case 'precondition_failed':
+      return new PreconditionFailedError(options);
     case 'rate_limited':
       return new RateLimitedError(options);
     case 'limit_reached':

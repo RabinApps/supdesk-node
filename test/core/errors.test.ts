@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ConflictError,
   ForbiddenError,
   InternalServerError,
   InvalidRequestError,
   LimitReachedError,
   NotFoundError,
+  PreconditionFailedError,
   RateLimitedError,
   SupDeskAPIError,
   SupDeskConnectionError,
@@ -92,37 +94,32 @@ describe('createAPIError', () => {
   });
 });
 
-describe('403 after the forbidden code was retired', () => {
-  it('arrives as the base class, not a subclass', () => {
-    // SupDesk no longer returns `forbidden` — writes work on every plan. A 403
-    // from a proxy or WAF must keep its status and body rather than be
-    // re-pointed at a subclass whose meaning the API no longer defines.
+describe('403', () => {
+  it('maps the `forbidden` code to ForbiddenError', () => {
+    const error = createAPIError({ status: 403, code: 'forbidden', message: 'needs admin' });
+
+    expect(error).toBeInstanceOf(ForbiddenError);
+    expect(error.name).toBe('ForbiddenError');
+  });
+
+  it('stays on the base class without the code, as from a proxy or WAF', () => {
     const error = createAPIError({ status: 403, code: '', message: 'blocked by WAF' });
 
-    expect(error).toBeInstanceOf(SupDeskAPIError);
     expect(error.constructor).toBe(SupDeskAPIError);
-    expect(error).not.toBeInstanceOf(ForbiddenError);
     expect(error.status).toBe(403);
     expect(error.message).toBe('blocked by WAF');
   });
-
-  it('is not re-pointed even when a stale `forbidden` code comes back', () => {
-    const error = createAPIError({ status: 403, code: 'forbidden', message: 'stale' });
-
-    expect(error.constructor).toBe(SupDeskAPIError);
-    expect(error.code).toBe('forbidden');
-  });
 });
 
-describe('ForbiddenError (deprecated)', () => {
-  it('is still exported and still a SupDeskAPIError', () => {
-    // Kept exported through 0.2.0 so existing imports keep resolving — removing
-    // it would be a module-load-time failure in ESM, not just a type error.
-    const error = new ForbiddenError({ status: 403, code: 'forbidden', message: 'x' });
+describe('concurrency errors', () => {
+  it('maps conflict and precondition_failed', () => {
+    const conflict = createAPIError({ status: 409, code: 'conflict', message: 'claimed' });
+    const stale = createAPIError({ status: 412, code: 'precondition_failed', message: 'changed' });
 
-    expect(error).toBeInstanceOf(SupDeskAPIError);
-    expect(error).toBeInstanceOf(SupDeskError);
-    expect(error.name).toBe('ForbiddenError');
+    expect(conflict).toBeInstanceOf(ConflictError);
+    expect(conflict.name).toBe('ConflictError');
+    expect(stale).toBeInstanceOf(PreconditionFailedError);
+    expect(stale.name).toBe('PreconditionFailedError');
   });
 });
 

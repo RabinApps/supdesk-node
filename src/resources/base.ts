@@ -11,6 +11,13 @@ export interface CallOptions {
   timeout?: number;
   /** Extra headers for this request only. */
   headers?: Record<string, string>;
+  /**
+   * Sent as `Idempotency-Key` (1-255 printable ASCII characters, no spaces).
+   * Only `POST` requests use it: for 24 hours a repeat with the same key returns
+   * the original response instead of writing again, so the client also retries
+   * the call on network errors and 5xx responses.
+   */
+  idempotencyKey?: string;
 }
 
 /**

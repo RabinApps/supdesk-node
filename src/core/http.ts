@@ -4,6 +4,7 @@ import {
   SupDeskConnectionError,
   SupDeskTimeoutError,
   createAPIError,
+  type SupDeskErrorDetail,
 } from './errors.js';
 import type { QueryParams } from './query.js';
 import { buildQueryString, joinUrl } from './query.js';
@@ -18,8 +19,8 @@ import { VERSION } from '../version.js';
 
 export const DEFAULT_BASE_URL = 'https://api.supdesk.app/v1';
 export const DEFAULT_TIMEOUT_MS = 30_000;
-/** SupDesk documents a 1 MB maximum request size. */
-export const MAX_REQUEST_BYTES = 1_048_576;
+/** SupDesk's 1 MB maximum request size: decimal, not 1 MiB. */
+export const MAX_REQUEST_BYTES = 1_000_000;
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
@@ -33,6 +34,8 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Overrides the client-level timeout for this request. `0` disables it. */
   timeout?: number;
+  /** Sent as `Idempotency-Key`. Also makes a failed `POST` eligible for retry. */
+  idempotencyKey?: string;
 }
 
 export interface HttpClientConfig {
@@ -95,7 +98,10 @@ export class HttpClient {
           method: options.method,
           attempt,
           maxRetries: this.config.maxRetries,
-          retryUnsafeMethods: this.config.retryUnsafeMethods,
+          // With a key the server replays the first response instead of
+          // repeating the write, so the POST is safe to send again.
+          retryUnsafeMethods:
+            this.config.retryUnsafeMethods || options.idempotencyKey !== undefined,
         });
 
         if (!retryable) throw error;
@@ -119,6 +125,9 @@ export class HttpClient {
       'user-agent': `supdesk-js/${VERSION}`,
       ...this.config.defaultHeaders,
       ...options.headers,
+      ...(options.idempotencyKey === undefined
+        ? {}
+        : { 'idempotency-key': options.idempotencyKey }),
       authorization: `Bearer ${this.config.apiKey}`,
     };
 
@@ -220,6 +229,7 @@ export async function parseResponse<T>(response: Response): Promise<T> {
     message: envelope?.message || `SupDesk API request failed with status ${response.status}.`,
     headers: response.headers,
     body: parsed ?? text,
+    details: envelope?.details ?? [],
   });
 }
 
@@ -231,16 +241,29 @@ function safeJsonParse(text: string): unknown {
   }
 }
 
-function extractErrorEnvelope(body: unknown): { code: string; message: string } | undefined {
+function extractErrorEnvelope(
+  body: unknown,
+): { code: string; message: string; details: SupDeskErrorDetail[] } | undefined {
   if (typeof body !== 'object' || body === null) return undefined;
 
   const error = (body as { error?: unknown }).error;
   if (typeof error !== 'object' || error === null) return undefined;
 
-  const { code, message } = error as { code?: unknown; message?: unknown };
+  const { code, message, details } = error as {
+    code?: unknown;
+    message?: unknown;
+    details?: unknown;
+  };
 
   return {
     code: typeof code === 'string' ? code : '',
     message: typeof message === 'string' ? message : '',
+    details: Array.isArray(details) ? details.filter(isErrorDetail) : [],
   };
+}
+
+function isErrorDetail(value: unknown): value is SupDeskErrorDetail {
+  if (typeof value !== 'object' || value === null) return false;
+  const { field, message } = value as { field?: unknown; message?: unknown };
+  return typeof field === 'string' && typeof message === 'string';
 }

@@ -8,7 +8,7 @@ export interface Article {
   slug: string;
   /** Markdown. */
   body: string;
-  excerpt: string;
+  excerpt: string | null;
   status: Open<ArticleStatus>;
   category_id: string | null;
   /** ISO 8601 timestamp, or `null` while unpublished. */
@@ -27,7 +27,7 @@ export interface ArticleSearchResult {
   category_slug: string | null;
   category_name: string | null;
   /** Matching excerpt with the query term in context. */
-  snippet: string;
+  snippet: string | null;
   /** Relevance score. */
   rank: number;
 }
@@ -36,7 +36,7 @@ export interface ArticleCategory {
   id: string;
   name: string;
   slug: string;
-  description: string;
+  description: string | null;
   sort_order: number;
   created_at: string;
 }

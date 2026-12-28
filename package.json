@@ -1,6 +1,6 @@
 {
   "name": "supdesk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Server-side TypeScript client for the SupDesk API. Runs in Node, Deno, Bun, and Cloudflare Workers. Not for browser use — the API key is a secret.",
   "keywords": [
     "supdesk",

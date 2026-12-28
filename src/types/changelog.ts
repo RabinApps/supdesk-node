@@ -1,26 +1,26 @@
-import type { Locale, Open, PaginationParams } from './common.js';
+import type { ChangelogLocale, Open, PaginationParams } from './common.js';
 
 export type ChangelogStatus = 'draft' | 'scheduled' | 'published';
 
 export interface ChangelogEntry {
   id: string;
   title: string;
-  body: string;
+  body: string | null;
   /** Free-form labels such as `New`, `Improved`, `Fixed`. */
   labels: string[];
   /** ISO 8601 timestamp, or `null` while the entry is a draft. */
   published_at: string | null;
-  locale: Open<Locale>;
+  locale: Open<ChangelogLocale>;
   /** Semver string. */
   version: string;
 }
 
 export interface ChangelogListParams extends PaginationParams {
-  locale?: Locale;
+  locale?: ChangelogLocale;
 }
 
 export interface ChangelogGetParams {
-  locale?: Locale;
+  locale?: ChangelogLocale;
 }
 
 export interface ChangelogCreateParams {
@@ -28,12 +28,15 @@ export interface ChangelogCreateParams {
   /** Markdown. */
   body?: string;
   labels?: string[];
-  /** Semver. Defaults to `1.0.0`. */
+  /** Semver, unique per project. Defaults to the highest existing version + 0.0.1. */
   version?: string;
-  /** Defaults to `draft`. */
+  /**
+   * Defaults to `draft`. Publishing emails your changelog subscribers the first
+   * time, on plans that include changelog emails.
+   */
   status?: ChangelogStatus;
   /** Defaults to `en`. */
-  locale?: Locale;
+  locale?: ChangelogLocale;
 }
 
 export type ChangelogUpdateParams = Partial<ChangelogCreateParams>;

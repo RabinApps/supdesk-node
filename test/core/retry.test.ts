@@ -56,8 +56,8 @@ describe('shouldRetry', () => {
   });
 
   it('does not replay a POST on a network error or 5xx by default', () => {
-    // SupDesk has no idempotency key and creates are metered, so a request that
-    // failed after the server accepted it must not be sent twice.
+    // Creates are metered, so without an idempotency key a request that failed
+    // after the server accepted it must not be sent twice.
     expect(decide(new SupDeskConnectionError(), { method: 'POST' })).toBe(false);
     expect(decide(apiError(500, 'internal_error'), { method: 'POST' })).toBe(false);
   });
