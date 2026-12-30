@@ -395,6 +395,172 @@ const CASES: EndpointCase[] = [
     method: 'DELETE',
     pathname: '/v1/article-categories/cat_1',
   },
+
+  // ── added in 0.3.0 ─────────────────────────────────────────────────────────
+  {
+    name: 'submissions.update',
+    invoke: (c) => c.submissions.update('sub_1', { status: 'done', is_private: true, body: null }),
+    response: objectResponse,
+    method: 'PATCH',
+    pathname: '/v1/submissions/sub_1',
+    body: { status: 'done', is_private: true, body: null },
+  },
+  {
+    name: 'submissions.delete',
+    invoke: (c) => c.submissions.delete('sub_1'),
+    response: noContent,
+    method: 'DELETE',
+    pathname: '/v1/submissions/sub_1',
+  },
+  {
+    name: 'feedback.update',
+    invoke: (c) => c.feedback.update('fb_1', { status: 'done', is_private: true, body: null }),
+    response: objectResponse,
+    method: 'PATCH',
+    pathname: '/v1/feedback/fb_1',
+    body: { status: 'done', is_private: true, body: null },
+  },
+  {
+    name: 'feedback.delete',
+    invoke: (c) => c.feedback.delete('fb_1'),
+    response: noContent,
+    method: 'DELETE',
+    pathname: '/v1/feedback/fb_1',
+  },
+  {
+    name: 'submissions.create with a device',
+    invoke: (c) => c.submissions.create({ type: 'bug', title: 'T', email: 'a@example.com', device: { os: 'iOS', osVersion: '18.2' } }),
+    response: objectResponse,
+    method: 'POST',
+    pathname: '/v1/submissions',
+    body: { type: 'bug', title: 'T', email: 'a@example.com', device: { os: 'iOS', osVersion: '18.2' } },
+  },
+  {
+    name: 'changelog.create in a changelog-only locale',
+    invoke: (c) => c.changelog.create({ title: 'v2', locale: 'pt' }),
+    response: objectResponse,
+    method: 'POST',
+    pathname: '/v1/changelog',
+    body: { title: 'v2', locale: 'pt' },
+  },
+  {
+    name: 'messages.list with queue filters',
+    invoke: (c) => c.messages.list({ priority: 'high', claimed: false, external_id: 'crm-42', updated_after: '2026-07-01T00:00:00Z', sort: 'updated_at', order: 'asc' }),
+    response: listResponse,
+    method: 'GET',
+    pathname: '/v1/messages',
+    search: 'priority=high&claimed=false&external_id=crm-42&updated_after=2026-07-01T00%3A00%3A00Z&sort=updated_at&order=asc',
+  },
+  {
+    name: 'messages.create for a customer',
+    invoke: (c) => c.messages.create({ email: 'a@example.com', body: 'Help', sender: 'end_user', priority: 'urgent', external_id: 'crm-42', notify: false }),
+    response: objectResponse,
+    method: 'POST',
+    pathname: '/v1/messages',
+    body: { email: 'a@example.com', body: 'Help', sender: 'end_user', priority: 'urgent', external_id: 'crm-42', notify: false },
+  },
+  {
+    name: 'messages.update to wont fix',
+    invoke: (c) => c.messages.update('thr_1', { status: 'wont_fix', priority: 'low' }),
+    response: objectResponse,
+    method: 'PATCH',
+    pathname: '/v1/messages/thr_1',
+    body: { status: 'wont_fix', priority: 'low' },
+  },
+  {
+    name: 'messages.claim',
+    invoke: (c) => c.messages.claim('thr_1'),
+    response: objectResponse,
+    method: 'POST',
+    pathname: '/v1/messages/thr_1/claim',
+    body: {},
+  },
+  {
+    name: 'messages.claim by force',
+    invoke: (c) => c.messages.claim('thr_1', { force: true }),
+    response: objectResponse,
+    method: 'POST',
+    pathname: '/v1/messages/thr_1/claim',
+    body: { force: true },
+  },
+  {
+    name: 'messages.release',
+    invoke: (c) => c.messages.release('thr_1'),
+    response: objectResponse,
+    method: 'POST',
+    pathname: '/v1/messages/thr_1/release',
+    body: {},
+  },
+  {
+    name: 'messages.handoff',
+    invoke: (c) => c.messages.handoff('thr_1', { note: 'Charged twice', to: 'billing' }),
+    response: objectResponse,
+    method: 'POST',
+    pathname: '/v1/messages/thr_1/handoff',
+    body: { note: 'Charged twice', to: 'billing' },
+  },
+  {
+    name: 'messages.listNotes',
+    invoke: (c) => c.messages.listNotes('thr_1', { limit: 200, cursor: 'abc' }),
+    response: { json: { data: [], next_cursor: null } },
+    method: 'GET',
+    pathname: '/v1/messages/thr_1/notes',
+    search: 'limit=200&cursor=abc',
+  },
+  {
+    name: 'messages.addNote',
+    invoke: (c) => c.messages.addNote('thr_1', { body: 'Checked logs' }),
+    response: objectResponse,
+    method: 'POST',
+    pathname: '/v1/messages/thr_1/notes',
+    body: { body: 'Checked logs' },
+  },
+  {
+    name: 'customers.list',
+    invoke: (c) => c.customers.list({ q: 'jamie', limit: 5 }),
+    response: listResponse,
+    method: 'GET',
+    pathname: '/v1/customers',
+    search: 'q=jamie&limit=5',
+  },
+  {
+    name: 'customers.get',
+    invoke: (c) => c.customers.get('cus_1'),
+    response: objectResponse,
+    method: 'GET',
+    pathname: '/v1/customers/cus_1',
+  },
+  {
+    name: 'customers.create',
+    invoke: (c) => c.customers.create({ email: 'a@example.com', name: 'Jamie' }),
+    response: objectResponse,
+    method: 'POST',
+    pathname: '/v1/customers',
+    body: { email: 'a@example.com', name: 'Jamie' },
+  },
+  {
+    name: 'customers.update to unlink',
+    invoke: (c) => c.customers.update('cus_1', { primary_customer_id: null }),
+    response: objectResponse,
+    method: 'PATCH',
+    pathname: '/v1/customers/cus_1',
+    body: { primary_customer_id: null },
+  },
+  {
+    name: 'customers.delete',
+    invoke: (c) => c.customers.delete('cus_1'),
+    response: noContent,
+    method: 'DELETE',
+    pathname: '/v1/customers/cus_1',
+  },
+  {
+    name: 'events.list',
+    invoke: (c) => c.events.list({ after: 1280, type: 'thread.reopened', limit: 100 }),
+    response: { json: { data: [], pagination: { limit: 100, has_more: false, next_cursor: 1280 } } },
+    method: 'GET',
+    pathname: '/v1/events',
+    search: 'after=1280&type=thread.reopened&limit=100',
+  },
 ];
 
 describe('endpoint wire contract', () => {
@@ -427,6 +593,8 @@ describe('endpoint wire contract', () => {
       'beta.testers': client.beta.testers,
       articles: client.articles,
       articleCategories: client.articleCategories,
+      customers: client.customers,
+      events: client.events,
     };
 
     const expected = new Set<string>();
@@ -535,5 +703,45 @@ describe('return values', () => {
     await client.submissions.get('sub_1', { headers: { 'x-trace': 'abc' } });
 
     expect(mock.calls[0]!.headers.get('x-trace')).toBe('abc');
+  });
+
+  it('keeps both cursors, which sit outside the data envelope', async () => {
+    const mock = createMockFetch([
+      { json: { data: [{ id: 'n_1' }], next_cursor: 'older' } },
+      { json: { data: [{ id: 7 }], pagination: { limit: 25, has_more: true, next_cursor: 7 } } },
+    ]);
+    const client = new SupDesk({ apiKey: 'k', fetch: mock.fetch });
+
+    expect((await client.messages.listNotes('thr_1')).next_cursor).toBe('older');
+    expect((await client.events.list()).pagination.next_cursor).toBe(7);
+  });
+
+  it('sends ifMatch as If-Match without losing other headers', async () => {
+    const mock = createMockFetch({ json: { data: {} } });
+    const client = new SupDesk({ apiKey: 'k', fetch: mock.fetch });
+
+    await client.messages.update(
+      'thr_1',
+      { status: 'closed' },
+      { ifMatch: '2026-03-01T10:00:00.123456+00:00', headers: { 'x-trace': 'abc' } },
+    );
+
+    expect(mock.calls[0]!.headers.get('if-match')).toBe('2026-03-01T10:00:00.123456+00:00');
+    expect(mock.calls[0]!.headers.get('x-trace')).toBe('abc');
+  });
+
+  it('sends an idempotency key and retries that POST', async () => {
+    const mock = createMockFetch([
+      new TypeError('socket hang up'),
+      { json: { data: { id: 'thr_1' } } },
+    ]);
+    const client = new SupDesk({ apiKey: 'k', fetch: mock.fetch });
+
+    await client.messages.create({ email: 'a@example.com' }, { idempotencyKey: 'job-1' });
+
+    expect(mock.calls.map((call) => call.headers.get('idempotency-key'))).toEqual([
+      'job-1',
+      'job-1',
+    ]);
   });
 });

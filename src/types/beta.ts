@@ -1,15 +1,18 @@
 import type { Open, PaginationParams } from './common.js';
 
+export type BetaProgramStatus = 'draft' | 'active' | 'closed';
+export type BetaTesterStatus = 'invited' | 'joined' | 'declined' | 'revoked';
+
 export interface BetaProgram {
   id: string;
   project_id: string;
   name: string;
-  version: string;
+  version: string | null;
   slug: string;
-  summary: string;
-  access_url: string;
-  access_instructions: string;
-  status: string;
+  summary: string | null;
+  access_url: string | null;
+  access_instructions: string | null;
+  status: Open<BetaProgramStatus>;
   allow_public_signup: boolean;
   /** ISO 8601 timestamp. */
   feedback_deadline: string | null;
@@ -22,14 +25,14 @@ export interface BetaTester {
   email: string;
   token: string;
   source: string;
-  status: Open<'invited' | 'joined'>;
+  status: Open<BetaTesterStatus>;
   end_user_id: string | null;
   invited_at: string | null;
   joined_at: string | null;
 }
 
 export interface BetaProgramListParams extends PaginationParams {
-  status?: string;
+  status?: Open<BetaProgramStatus>;
 }
 
 export interface BetaProgramCreateParams {
@@ -38,7 +41,7 @@ export interface BetaProgramCreateParams {
   summary?: string;
   access_url?: string;
   access_instructions?: string;
-  status?: string;
+  status?: Open<BetaProgramStatus>;
   allow_public_signup?: boolean;
   /** ISO 8601 timestamp. */
   feedback_deadline?: string;
@@ -47,7 +50,7 @@ export interface BetaProgramCreateParams {
 export type BetaProgramUpdateParams = Partial<BetaProgramCreateParams>;
 
 export interface BetaTesterListParams extends PaginationParams {
-  status?: string;
+  status?: Open<BetaTesterStatus>;
 }
 
 export interface BetaTesterCreateParams {

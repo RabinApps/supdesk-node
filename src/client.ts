@@ -6,6 +6,8 @@ import { ArticleCategories } from './resources/article-categories.js';
 import { Articles } from './resources/articles.js';
 import { Beta } from './resources/beta.js';
 import { Changelog } from './resources/changelog.js';
+import { Customers } from './resources/customers.js';
+import { Events } from './resources/events.js';
 import { FeedbackResource } from './resources/feedback.js';
 import { Messages } from './resources/messages.js';
 import { Submissions } from './resources/submissions.js';
@@ -40,9 +42,10 @@ export interface SupDeskOptions {
   /**
    * Replay `POST` requests on network errors and 5xx responses.
    *
-   * Off by default. SupDesk has no idempotency key, and creating a submission
-   * or feedback item consumes monthly quota, so a replayed POST can duplicate
-   * an end user's ticket. A 429 `rate_limited` is always retried regardless,
+   * Off by default: creating a submission or feedback item consumes monthly
+   * quota, so a replayed POST can duplicate an end user's ticket. Prefer a
+   * per-call `idempotencyKey`, which makes that one POST safe to replay without
+   * turning this on. A 429 `rate_limited` is always retried regardless,
    * because the server states it did not process the request.
    */
   retryUnsafeMethods?: boolean;
@@ -89,6 +92,8 @@ export class SupDesk {
   readonly beta: Beta;
   readonly articles: Articles;
   readonly articleCategories: ArticleCategories;
+  readonly customers: Customers;
+  readonly events: Events;
 
   /** @internal Exposed for advanced use and for calling undocumented routes. */
   readonly http: HttpClient;
@@ -132,5 +137,7 @@ export class SupDesk {
     this.beta = new Beta(this.http);
     this.articles = new Articles(this.http);
     this.articleCategories = new ArticleCategories(this.http);
+    this.customers = new Customers(this.http);
+    this.events = new Events(this.http);
   }
 }
