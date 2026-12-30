@@ -304,6 +304,19 @@ and no `process`. That is enforced three ways in CI, not just asserted:
   signing;
 - a build check greps the bundle for Node-only globals and specifiers.
 
+## Post-quantum TLS
+
+Connections to SupDesk can use hybrid post-quantum key exchange (X25519 with ML-KEM-768) in
+TLS 1.3. There is nothing to configure: it is negotiated when your runtime supports it, and
+older runtimes fall back to classical key exchange and keep working.
+
+Node.js turns it on by default from 22.20 in the 22 line, and from 24.5. The SDK itself still
+runs on Node 18+. To see which OpenSSL your Node was built with (3.5 or later is needed):
+
+```bash
+node -p process.versions.openssl
+```
+
 ## Contributing
 
 ```bash
